@@ -51,6 +51,7 @@ if ~exist('label_orders')
     label_orders.vi_alphabetical={'1,4d' '1-6ol' '2,5d' '2h' '3-8ol' '3mt1p' '4-mch' 'ACV' 'CO2' 'EtOH' 'H2O' 'IaA' 'aa' 'ban' 'ga' 'geos' 'ma' 'menth' 'mint' 'ms' 'p-cre' 'pfo' 't2h' 'wine'};
 end
 label_order_list=fieldnames(label_orders);
+disp('label orders:')
 for k=1:length(label_order_list)
     labels=label_orders.(label_order_list{k});
     disp(sprintf('%2.0f->%20s (%4.0f labels) : %6s %6s %6s %6s ... %6s %6s %6s %6s',k,label_order_list{k},length(labels),labels{[1 2 3 4 end-3 end-2 end-1 end]}));
