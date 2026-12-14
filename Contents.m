@@ -7,6 +7,7 @@
 % hlid_localopts: set up local options for file  names, etc
 % hlid_nan_stims: script to set coords for some stimuli to NaN (mostly for debugging)
 % hlid_orn_merge: merge ORN datasets keeping track of responses in each glomeruli
+% hlid_orn_tables_read: read and select from tables of ORN responses from multiple sources
 % hlid_rastim_trial_read: script for reading single-trial raw data
 % hlid_rastim2coords_demo: demo conversion of response amplitudes to coordinates
 % hlid_rastim2coords_pool: pool and convert response amplitudes to coordinates
@@ -45,6 +46,7 @@
 % hlid_meths_define: define ways of creating representational spaces from response vectors
 % hlid_orn_kc_check: check on variances, etc, from coordinates for orn and kc for overlapping stimuli
 % hlid_orn_kc_mdlsum: basic goodness of fit via Procrustes for orn->kc transformation
+% hlid_orn_tables_proc: rs: basic processing of ORN data from multiple sources
 % hlid_participation_ratio: compute participation ratio from single-trial datasets
 % hlid_pool_pcacontrib: show contributions of each component dataset to pcs of a pooled dataset
 % hlid_pred_magnif_demo: attempt to predict magnification factor for ORN to KC transformation, leaving out pairs of stimuli
