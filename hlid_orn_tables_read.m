@@ -90,7 +90,7 @@ if ~isempty(table_concat)
     n_origins=length(origin_list);
     n_odorants=length(odorant_list);
     disp(sprintf('concatenated orn data table from %2.0f files:',k_read));
-    disp(sprintf('before selection: %2.0f entries, %2.0f origins, %3.0f unique odors',...
+    disp(sprintf('before selection: %2.0f entries, %2.0f origins, %3.0f unique odor labels',...
         size(table_concat,1),n_origins,n_odorants));
     disp('origin list');
     disp(origin_list);
@@ -111,7 +111,7 @@ if ~isempty(table_concat)
     end
     %
     if isempty(opts.origin_keep_label)
-        opts.conc_select_all=getinp('1 to keep origin label in stim label, 0 to omit','d',[0 1],double(length(origin_list)>1));
+        opts.origin_keep_label=getinp('1 to keep origin label in stim label, 0 to omit','d',[0 1],double(length(origin_list)>1));
     end
 
     if isempty(opts.conc_select_all)
@@ -127,7 +127,7 @@ if ~isempty(table_concat)
         t_origin_allconc=table_concat(table_concat.origin==origin_select,:);
         odorants=cellstr(table2array(unique(t_origin_allconc(:,'odor'))));
         n_odorants_each(k)=length(odorants);
-        disp(sprintf(' for origin %6s: %4.0f entries, %3.0f unique odors.',origin_select,size(t_origin_allconc,1),n_odorants_each(k)));
+        disp(sprintf(' for origin %6s: %4.0f entries, %3.0f unique odor labels.',origin_select,size(t_origin_allconc,1),n_odorants_each(k)));
         %
         t_origin=[];
         %
@@ -195,7 +195,7 @@ if ~isempty(table_concat)
     %av erage any odornats with identical names (may include concentration or source) and averaging
     %stim names will be based on whether multiple concentrations may be present, and multiple origins, and, whether to average by origin
     table_selected=table_conc;
-    disp(sprintf(' after selection: %2.0f entries, %2.0f origins, %3.0f unique odors',size(table_selected,1),...
+    disp(sprintf(' after selection: %2.0f entries, %2.0f origins, %3.0f unique odor labels',size(table_selected,1),...
         length(cellstr(table2array(unique(table_selected(:,'origin'))))), ...
         length(cellstr(table2array(unique(table_selected(:,'odor')))))...
         ));
