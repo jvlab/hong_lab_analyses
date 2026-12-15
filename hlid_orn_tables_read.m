@@ -2,6 +2,7 @@ function [data,t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts
 %   [data,t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts)=hlid_orn_tables_read(opts) reads and selects ORN data from tables created by Jon Drover
 % 
 % file names may be passed or will be requested if opts field is present but empty
+% in t_combined and t_byorigin, stimuli that are considered identical (based on the stimulus label, which, optioally, includes origin and concentration) are averaged
 %
 %  opts: options, can be omitted
 %     files: cell array of file names; if omitted or blank, requested from gui
@@ -11,9 +12,12 @@ function [data,t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts
 %     origin_select_all: 1 to select all (default), 0 to use origin_select_list
 %     origin_select_list: string or cell array of strings of origins to select (requested if empty)
 %     origin_keep_label: 1 to keep origin label stim label in combined, (default), 0 to omit (requested if empty), 2 to keep in combined and byorigin
+%     origin_separator: separator for origin text string, defaults to '_'
 %     panel_diag_select: 1 for panel, 2 for diagnostics, 3 for both (default: 1)
 %     conc_select_all: 1 to use all concentrations, 0 to just use highest, -1 to just use lowest; default is 1
 %     conc_keep_label: 1 to keep concentration label with stim label, 0 to omit, default is max(conc_select_all,0)
+%     conc_separator: separator for concentration string, defaults to '@'
+%     last_meta_column: column header for last metadata column, defaults to 'diagF'
 %   
 %  data: coordinate structure, suitable for rs package
 %  t_combined: combined tables, after selection by origin, concentration, etc.
@@ -38,6 +42,7 @@ opts=filldefault(opts,'panel_diag_select',1);
 opts=filldefault(opts,'conc_select_all',1);
 opts=filldefault(opts,'conc_keep_label',1);
 opts=filldefault(opts,'conc_separator','@');
+opts=filldefault(opts,'last_meta_column','diagF');
 %
 panel_diag_strings={'panel','diag','panel+diag'};
 %
@@ -156,8 +161,7 @@ if ~isempty(t_concat)
         t_origin=[]; %table for this origin
         t_byorigin_nolabel=[]; %table for this origin, but no origin label
         %
-        %within each panel, select based on concentration
-        %also add origin and concentration to label
+        %within each panel, select based on concentration and optionally origin and concentration to label
         %
         for io=1:n_odorants_each(k)
             t_oc=t_origin_allconc(t_origin_allconc.odor==odorants{io},:);
@@ -200,9 +204,12 @@ if ~isempty(t_concat)
         end
         t_byorigin{k}=t_byorigin_nolabel;
         t_combined=[t_combined;t_origin];
+    end %k (origins)
+    %average any odorants with identical names (may include concentration or source)
+    for k=1:n_origins
+        t_byorigin{k}=hlid_orn_tables_average(t_byorigin{k},opts.last_meta_column);
     end
-    %do stim names
-    %av erage any odornats with identical names (may include concentration or source) and averaging
+    t_combined=hlid_orn_tables_average(t_combined,opts.last_meta_column);
     %stim names will be based on whether multiple concentrations may be present, and multiple origins, and, whether to average by origin
     disp(sprintf(' after selection: %2.0f entries, %2.0f origins, %3.0f unique odor labels',size(t_combined,1),...
         length(cellstr(table2array(unique(t_combined(:,'origin'))))), ...
@@ -213,5 +220,23 @@ else
 end
 %
 opts_used=opts;
+return
+end
+
+function t_av=hlid_orn_tables_average(t,lmc)
+%average table data across rows with identical stimulus names
+stims=cellstr(table2array(t(:,'odor')));
+data_col_ptr=strmatch(lmc,t.Properties.VariableNames,'exact');
+t_av=[];
+unique_stims=unique(stims);
+for k=1:length(unique_stims)
+    rows=strmatch(unique_stims{k},stims,'exact');
+    %will want to modify the 'conc' column if concentrations differ, to 'average'
+    %will want to modify the 'origin' column if they differ, to concatenated with +
+    t_meta=t(rows(1),1:data_col_ptr);
+    t_data=mean(t(rows,data_col_ptr+1:end),1);
+    t_av=[t_av;[t_meta,t_data]];
+end
+t_av=sortrows(t_av);
 return
 end
