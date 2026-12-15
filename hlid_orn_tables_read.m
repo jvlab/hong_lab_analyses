@@ -1,5 +1,5 @@
-function [data,tables,table_selected,opts_used]=hlid_orn_tables_read(opts)
-% [data,tables,table_selected,opts_used]=hlid_orn_tables_read(opts) reads and selects ORN data from tables created by Jon Drover
+function [data,t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts)
+%   [data,t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts)=hlid_orn_tables_read(opts) reads and selects ORN data from tables created by Jon Drover
 % 
 % file names may be passed or will be requested if opts field is present but empty
 %
@@ -10,14 +10,15 @@ function [data,tables,table_selected,opts_used]=hlid_orn_tables_read(opts)
 %     table_name: name of variable in each file that contains the data file, defaults to 'T'
 %     origin_select_all: 1 to select all (default), 0 to use origin_select_list
 %     origin_select_list: string or cell array of strings of origins to select (requested if empty)
-%     origin_keep_label: 1 to keep origin label stim label (default), 0 to omit (requested if empty)
+%     origin_keep_label: 1 to keep origin label stim label in combined, (default), 0 to omit (requested if empty), 2 to keep in combined and byorigin
 %     panel_diag_select: 1 for panel, 2 for diagnostics, 3 for both (default: 1)
 %     conc_select_all: 1 to use all concentrations, 0 to just use highest, -1 to just use lowest; default is 1
 %     conc_keep_label: 1 to keep concentration label with stim label, 0 to omit, default is max(conc_select_all,0)
 %   
 %  data: coordinate structure, suitable for rs package
-%  tables: the raw tables
-%  table_selected: table after selection by origin, concentration, etc.
+%  t_combined: combined tables, after selection by origin, concentration, etc.
+%  t_byorigin: cell array, t_combined, one for each origin
+%  t_read: the raw tables as read, unselected
 %  opts_used:options used
 %
 %   See also:  HLID_ORN_TABLES_PROC_RS.
@@ -50,12 +51,13 @@ end
 if ~iscell(opts.files)
     opts.files={opts.files};
 end
-nfiles=length(opts.files);
+n_files=length(opts.files);
 k_read=0;
-tables=cell(1,nfiles);
-table_concat=[];
-table_selected=[];
-for k=1:nfiles
+t_read=cell(1,n_files);
+t_combined=[];
+t_byorigin=[];
+t_concat=[];
+for k=1:n_files
     fullname=(cat(2,opts.path_orn_tables,filesep,opts.files{k}));
     fullname=strrep(cat(2,fullname,'.mat'),'.mat.mat','.mat');
     if exist(fullname,'file')
@@ -64,11 +66,11 @@ for k=1:nfiles
             T=m.(opts.table_name);
             if istable(T)
                 k_read=k_read+1;
-                tables{k}=T;
+                t_read{k}=T;
                 if k_read==1
-                    table_concat=T;
+                    t_concat=T;
                 else
-                    table_concat=[table_concat;T];
+                    t_concat=[t_concat;T];
                 end
                 disp(sprintf('table %2.0f: %20s read from file %s',k,opts.table_name,fullname));
             else
@@ -81,17 +83,17 @@ for k=1:nfiles
         disp(sprintf('%s not found',fullname))
     end
 end
-if ~isempty(table_concat)
+if ~isempty(t_concat)
     %
     %select based on origin
     %
-    origin_list=cellstr(table2array(unique(table_concat(:,'origin'))));
-    odorant_list=cellstr(table2array(unique(table_concat(:,'odor'))));
+    origin_list=cellstr(table2array(unique(t_concat(:,'origin'))));
+    odorant_list=cellstr(table2array(unique(t_concat(:,'odor'))));
     n_origins=length(origin_list);
     n_odorants=length(odorant_list);
     disp(sprintf('concatenated orn data table from %2.0f files:',k_read));
     disp(sprintf('before selection: %2.0f entries, %2.0f origins, %3.0f unique odor labels',...
-        size(table_concat,1),n_origins,n_odorants));
+        size(t_concat,1),n_origins,n_odorants));
     disp('origin list');
     disp(origin_list);
     %
@@ -111,7 +113,7 @@ if ~isempty(table_concat)
     end
     %
     if isempty(opts.origin_keep_label)
-        opts.origin_keep_label=getinp('1 to keep origin label in stim label, 0 to omit','d',[0 1],double(length(origin_list)>1));
+        opts.origin_keep_label=getinp('1 to keep origin label in stim label in combined file, 0 to omit, 2 to keep in byorigin-tables as well','d',[0 2],double(length(origin_list)>1));
     end
 
     if isempty(opts.conc_select_all)
@@ -119,53 +121,6 @@ if ~isempty(table_concat)
     end
     if isempty(opts.conc_keep_label)
         opts.conc_keep_label=getinp('1 to keep concentration label in stim label, 0 to omit','d',[0 1],max(opts.conc_select_all,0));
-    end
-    table_origin=[];
-    n_odorants_each=zeros(length(opts.origin_select_list));
-    for k=1:length(opts.origin_select_list)
-        origin_select=opts.origin_select_list{k};
-        t_origin_allconc=table_concat(table_concat.origin==origin_select,:);
-        odorants=cellstr(table2array(unique(t_origin_allconc(:,'odor'))));
-        n_odorants_each(k)=length(odorants);
-        disp(sprintf(' for origin %6s: %4.0f entries, %3.0f unique odor labels.',origin_select,size(t_origin_allconc,1),n_odorants_each(k)));
-        %
-        t_origin=[];
-        %
-        %within each panel, select based on concentration
-        %also add origin and concentration to label
-        %
-        for io=1:n_odorants_each(k)
-            t_oc=t_origin_allconc(t_origin_allconc.odor==odorants{io},:);
-            concs_cell=table2cell(t_oc(:,'conc')); %concentration entry may be a non-singleton
-            n_concs=size(concs_cell,1);
-            concs_first=zeros(n_concs,1);
-            odor_label=cellstr(t_oc{:,'odor'});
-            for ic=1:n_concs
-                u=cellstr(concs_cell{ic});
-                v=str2num(u{1});
-                if opts.conc_keep_label
-                    odor_label{ic}=strrep(cat(2,odor_label{ic},opts.conc_separator,deblank(u{1})),'.0','');
-                end
-                if opts.origin_keep_label
-                    odor_label{ic}=cat(2,odor_label{ic},opts.origin_separator,origin_select);
-                end
-                concs_first(ic)=v(1);
-            end
-            if length(unique(concs_first))<length(concs_first)
-                disp(sprintf('warning: odorant %12s in %6s has two or more entries with same concentration',odorants{io},origin_select));
-            end
-            t_oc(:,'odor')=odor_label;
-            switch opts.conc_select_all
-                case 0
-                    concs_ptrs=[1:n_concs];
-                case 1
-                    concs_ptrs=min(find(concs_first==max(concs_first)));
-                case -1
-                    concs_ptrs=min(find(concs_first==min(concs_first)));
-            end
-            t_origin=[t_origin;t_oc(concs_ptrs,:)];
-        end
-        table_origin=[table_origin;t_origin];
     end
     %
     %select based on panel or diagnostic
@@ -177,27 +132,81 @@ if ~isempty(table_concat)
         opts.panel_diag_select=getinp('choice','d',[1 length(panel_diag_strings)],1);
     end
     opts.panel_diag_string=panel_diag_strings{opts.panel_diag_select};
-    table_panel=table_origin(table_origin.diagF=='panel',:);
-    table_diag=table_origin(table_origin.diagF=='diag',:);
+    t_panel=t_concat(t_concat.diagF=='panel',:);
+    t_diag=t_concat(t_concat.diagF=='diag',:);
     switch opts.panel_diag_string
         case 'panel'
-            table_pd=table_panel;
+            t_pd=t_panel;
         case 'diag'
-            table_pd=table_diag;
+            t_pd=t_diag;
         case 'panel+diag'
-            table_pd=[table_panel;table_diag];
+            t_pd=[t_panel;t_diag];
     end
-    %
-    %select based on concentration (max, all)
-    %
-    table_conc=table_pd;
+    t_origin=[];
+    n_origins=length(opts.origin_select_list);
+    n_odorants_each=zeros(n_origins);
+    t_byorigin=cell(1,n_origins);
+    for k=1:n_origins
+        origin_select=opts.origin_select_list{k};
+        t_origin_allconc=t_pd(t_pd.origin==origin_select,:);
+        odorants=cellstr(table2array(unique(t_origin_allconc(:,'odor'))));
+        n_odorants_each(k)=length(odorants);
+        disp(sprintf(' for origin %6s: %4.0f entries, %3.0f unique odor labels.',origin_select,size(t_origin_allconc,1),n_odorants_each(k)));
+        %
+        t_origin=[]; %table for this origin
+        t_byorigin_nolabel=[]; %table for this origin, but no origin label
+        %
+        %within each panel, select based on concentration
+        %also add origin and concentration to label
+        %
+        for io=1:n_odorants_each(k)
+            t_oc=t_origin_allconc(t_origin_allconc.odor==odorants{io},:);
+            concs_cell=table2cell(t_oc(:,'conc')); %concentration entry may be a non-singleton
+            n_concs=size(concs_cell,1);
+            concs_first=zeros(n_concs,1);
+            odor_label=cellstr(t_oc{:,'odor'});
+            odor_label_noorigin=odor_label;
+            for ic=1:n_concs
+                u=cellstr(concs_cell{ic});
+                v=str2num(u{1});
+                if opts.conc_keep_label
+                    odor_label{ic}=strrep(cat(2,odor_label{ic},opts.conc_separator,deblank(u{1})),'.0','');
+                    odor_label_noorigin{ic}=odor_label{ic};
+                end
+                if opts.origin_keep_label>0
+                    odor_label{ic}=cat(2,odor_label{ic},opts.origin_separator,origin_select);
+                    if opts.origin_keep_label>1
+                        odor_label_noorigin{ic}=odor_label{ic};
+                    end
+                end
+                concs_first(ic)=v(1);
+            end
+            if length(unique(concs_first))<length(concs_first)
+                disp(sprintf('warning: odorant %12s in %6s has two or more entries with same concentration',odorants{io},origin_select));
+            end
+            t_oc(:,'odor')=odor_label;
+            t_oc_nol=t_oc;
+            t_oc_nol(:,'odor')=odor_label_noorigin;
+            switch opts.conc_select_all
+                case 1
+                    conc_ptrs=[1:n_concs];
+                case 0
+                    conc_ptrs=min(find(concs_first==max(concs_first)));
+                case -1
+                    conc_ptrs=min(find(concs_first==min(concs_first)));
+            end
+            t_origin=[t_origin;t_oc(conc_ptrs,:)];
+            t_byorigin_nolabel=[t_byorigin_nolabel;t_oc_nol(conc_ptrs,:)];
+        end
+        t_byorigin{k}=t_byorigin_nolabel;
+        t_combined=[t_combined;t_origin];
+    end
     %do stim names
     %av erage any odornats with identical names (may include concentration or source) and averaging
     %stim names will be based on whether multiple concentrations may be present, and multiple origins, and, whether to average by origin
-    table_selected=table_conc;
-    disp(sprintf(' after selection: %2.0f entries, %2.0f origins, %3.0f unique odor labels',size(table_selected,1),...
-        length(cellstr(table2array(unique(table_selected(:,'origin'))))), ...
-        length(cellstr(table2array(unique(table_selected(:,'odor')))))...
+    disp(sprintf(' after selection: %2.0f entries, %2.0f origins, %3.0f unique odor labels',size(t_combined,1),...
+        length(cellstr(table2array(unique(t_combined(:,'origin'))))), ...
+        length(cellstr(table2array(unique(t_combined(:,'odor')))))...
         ));
 else
     disp('no tables found');

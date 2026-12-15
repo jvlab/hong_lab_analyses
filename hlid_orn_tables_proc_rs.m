@@ -19,7 +19,7 @@ if ~exist('opts_orn_read')
     opts_orn_read=filldefault(opts_orn_read,'path_orn_tables',path_orn_tables);
 end
 %
-[data,tables_orndata,table_selected,opts_orn_read_used]=hlid_orn_tables_read(opts_orn_read);
+[data,t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts_orn_read);
 %
 %read behavioral data
 warning('off', 'MATLAB:table:ModifiedAndSavedVarnames');
