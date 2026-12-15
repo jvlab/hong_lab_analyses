@@ -2,7 +2,8 @@ function [data,t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts
 %   [data,t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts)=hlid_orn_tables_read(opts) reads and selects ORN data from tables created by Jon Drover
 % 
 % file names may be passed or will be requested if opts field is present but empty
-% in t_combined and t_byorigin, stimuli that are considered identical (based on the stimulus label, which, optioally, includes origin and concentration) are averaged
+% in t_combined and t_byorigin, stimuli that are considered identical (based on the stimulus label, which, optionally, includes origin and concentration) are averaged
+% and conc and origin files are updated to reflect the average
 %
 %  opts: options, can be omitted
 %     files: cell array of file names; if omitted or blank, requested from gui
@@ -225,6 +226,7 @@ end
 
 function t_av=hlid_orn_tables_average(t,lmc)
 %average table data across rows with identical stimulus names
+%conc and origin columns become cell arrays, though will be singletons if there is no averaging
 stims=cellstr(table2array(t(:,'odor')));
 data_col_ptr=strmatch(lmc,t.Properties.VariableNames,'exact');
 t_av=[];
