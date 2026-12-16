@@ -1,5 +1,5 @@
-function [data,t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts)
-%   [data,t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts)=hlid_orn_tables_read(opts) reads and selects ORN data from tables created by Jon Drover
+function [t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts)
+%   [t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts)=hlid_orn_tables_read(opts) reads and selects ORN data from tables created by Jon Drover
 % 
 % file names may be passed or will be requested if opts field is present but empty
 % in t_combined and t_byorigin, stimuli that are considered identical (based on the stimulus label, which, optionally, includes origin and concentration) are averaged
@@ -20,7 +20,6 @@ function [data,t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts
 %     conc_separator: separator for concentration string, defaults to '@'
 %     last_meta_column: column header for last metadata column, defaults to 'diagF'
 %   
-%  data: coordinate structure, suitable for rs package
 %  t_combined: combined tables, after selection by origin, concentration, etc.
 %  t_byorigin: cell array, t_combined, one for each origin
 %  t_read: the raw tables as read, unselected

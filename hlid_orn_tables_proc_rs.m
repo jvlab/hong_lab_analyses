@@ -5,7 +5,7 @@
 %
 % eventually, to create coordinate sets, do various kinds of merge, to compare with kenyon cell datasets and compare with behavior
 %
-%   See also:  HLID_SETUP, HLID_ORN_TABLES_READ.
+%   See also:  HLID_SETUP, HLID_ORN_TABLES_READ, RS_IMPORT_COORDSETS, RS_CONCAT_COORDSETS, RS_XFORM_SPECIFY.
 %
 hlid_setup;
 %
@@ -17,9 +17,14 @@ if ~exist('filename_beh') filename_beh='attractiveness_per_fly_overview.xlsx'; e
 if ~exist('opts_orn_read')
     opts_orn_read=struct;
     opts_orn_read=filldefault(opts_orn_read,'path_orn_tables',path_orn_tables);
+    opts_orn_read=filldefault(opts_orn_read,'origin_select_all',1);
+    opts_orn_read=filldefault(opts_orn_read,'origin_keep_label',0);
+    opts_orn_read=filldefault(opts_orn_read,'conc_select_all',[]);
+    opts_orn_read=filldefault(opts_orn_read,'conc_keep_label',[]);
 end
 %
-[data,t_combined,t_byorigin,t_read,opts_orn_read_used]=hlid_orn_tables_read(opts_orn_read);
+[t_combined,t_byorigin,t_read,opts_orn_read_used]=hlid_orn_tables_read(opts_orn_read);
+%imnport, concatenate, plot, pca, align, plot
 %
 %read behavioral data
 warning('off', 'MATLAB:table:ModifiedAndSavedVarnames');
