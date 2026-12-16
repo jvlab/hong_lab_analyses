@@ -3,7 +3,7 @@ function [data,t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts
 % 
 % file names may be passed or will be requested if opts field is present but empty
 % in t_combined and t_byorigin, stimuli that are considered identical (based on the stimulus label, which, optionally, includes origin and concentration) are averaged
-% and conc and origin files are updated to reflect the average
+% conc, origin, and diagF columns are updated to cell arrays to reflect the components of the average
 %
 %  opts: options, can be omitted
 %     files: cell array of file names; if omitted or blank, requested from gui
@@ -212,8 +212,7 @@ if ~isempty(t_concat)
     end
     t_combined=hlid_orn_tables_average(t_combined,opts.last_meta_column);
     %stim names will be based on whether multiple concentrations may be present, and multiple origins, and, whether to average by origin
-    disp(sprintf(' after selection: %2.0f entries, %2.0f origins, %3.0f unique odor labels',size(t_combined,1),...
-        length(cellstr(table2array(unique(t_combined(:,'origin'))))), ...
+    disp(sprintf(' after selection: %2.0f entries, %3.0f unique odor labels',size(t_combined,1),...
         length(cellstr(table2array(unique(t_combined(:,'odor')))))...
         ));
 else
@@ -226,19 +225,50 @@ end
 
 function t_av=hlid_orn_tables_average(t,lmc)
 %average table data across rows with identical stimulus names
+%
 %conc and origin columns become cell arrays, though will be singletons if there is no averaging
+%lmc is the last column of metadata in t, typically 'diagF'
+%first column of metadata in t is assumed to be 'odor'
+%entries that match in first column are averaged and later entries are concatenated into a cell array
+%t_av has a new second column, navg, number averaged
+%
 stims=cellstr(table2array(t(:,'odor')));
 data_col_ptr=strmatch(lmc,t.Properties.VariableNames,'exact');
 t_av=[];
 unique_stims=unique(stims);
+metadata_names=t.Properties.VariableNames(1:data_col_ptr);
+n_meta=length(metadata_names);
 for k=1:length(unique_stims)
     rows=strmatch(unique_stims{k},stims,'exact');
-    %will want to modify the 'conc' column if concentrations differ, to 'average'
-    %will want to modify the 'origin' column if they differ, to concatenated with +
-    t_meta=t(rows(1),1:data_col_ptr);
+    s=struct;
+    for n=2:n_meta 
+        s.(metadata_names{n})=cell(1,length(rows));
+    end
+    %conc and origin become cell arrays
+    for m=1:length(rows)
+        for n=2:n_meta
+            mn=metadata_names{n};
+            s.(mn){1,m}=char(cellstr(table2array(t(rows(m),mn))));
+        end
+    end
+    t_meta=table('Size',[1 data_col_ptr],'VariableTypes',["string",repmat("cell",1,n_meta-1)]);
+    t_meta.Properties.VariableNames=t.Properties.VariableNames(1:data_col_ptr);
+    t_meta(1,'odor')=t(rows(1),'odor');
+    t_counts=table('Size',[1 1],'VariableTypes',"double");
+    t_counts.Properties.VariableNames={'navg'};
+    for n=2:n_meta
+        mn=metadata_names{n};
+        if length(unique(s.(mn)))>=2
+            t_meta{1,mn}={s.(mn)}; %cell array
+        else
+            t_meta{1,mn}={s.(mn){1}}; %singleton
+        end
+    end
+    t_counts{1,1}=length(rows);
     t_data=mean(t(rows,data_col_ptr+1:end),1);
-    t_av=[t_av;[t_meta,t_data]];
+    t_av=[t_av;[t_counts,t_meta,t_data]];
 end
-t_av=sortrows(t_av);
+t_av=t_av(:,[2 1 3:end]); %switch odor and navg columns
+t_av=sortrows(t_av,1); %sort on odor
 return
 end
