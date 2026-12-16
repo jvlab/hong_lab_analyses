@@ -4,8 +4,15 @@
 % more panel and diagnostic odors have been affine-adjusted
 %
 % eventually, to create coordinate sets, do various kinds of merge, to compare with kenyon cell datasets and compare with behavior
+%  %need to connect same stimuli from different datasets
+%  %need to color-code by dataset
+%  %bring out stats of pca
+%  %use pca from the whole space as the way to plot the components
+% set up scenarios for initial read, so that combined space coudl be built
+% with or without averaging across origins or concentrations
 %
-%   See also:  HLID_SETUP, HLID_ORN_TABLES_READ, RS_IMPORT_COORDSETS, RS_CONCAT_COORDSETS, PSG_PCAOFFSET.
+%   See also:  HLID_SETUP, HLID_ORN_TABLES_READ, RS_IMPORT_COORDSETS, RS_CONCAT_COORDSETS, RS_DISP_COORDSETS,
+%     PSG_PCAOFFSET, HLID_VI_COORDS_BEHAV_RS.
 %
 hlid_setup;
 %
@@ -27,6 +34,8 @@ opts_orn_read=filldefault(opts_orn_read,'conc_keep_label',[]);
 %
 [t_combined,t_byorigin,t_read,opts_orn_read_used]=hlid_orn_tables_read(opts_orn_read);
 data_col_ptr=strmatch(opts_orn_read_used.last_meta_column,t_combined.Properties.VariableNames,'exact');
+orn_labels=t_combined.Properties.VariableNames(data_col_ptr+1:end);
+n_orn=length(orn_labels);
 %
 %import combined dataset
 % 
@@ -37,105 +46,89 @@ label_base=sprintf('conc: %s; av: %1.0f, %s',opts_orn_read_used.conc_string,1-op
 opts_import.label=cat(2,label_base,sprintf(' origin: %s; av: %1.0f',opts_orn_read_used.origin_select_string,1-opts_orn_read_used.origin_keep_label)); %label for combined
 opts_import.label_long=cat(2,opts_import.label,sprintf(' %s',opts_orn_read_used.file_string));
 [data_combined,aux_out_import_combined]=rs_import_coordsets(coords,setfield(struct(),'opts_import',opts_import));
-%pca
+%pca rotaton for combined dataset
 opts_import_pca=opts_import;
 opts_import_pca.label=cat(2,'pca: ',opts_import.label);
 opts_import_pca.label_long=cat(2,'pca: ',opts_import.label_long);
 offset_pca=zeros(1,size(coords,2));
 opts_pca=struct;
 opts_pca.nd_max=min(dim_max_pca,size(coords,2));
-[coords_pca,recon_coords,var_ex,var_tot,coord_maxdiff,opts_pca_used]=psg_pcaoffset(coords,offset_pca,opts_pca);
+[coords_pca,recon_coords,var_ex,var_tot,coord_maxdiff,opts_pca_used]=psg_pcaoffset(coords,offset_pca,opts_pca); %do PCA
+orth_pca=opts_pca_used.qv;
+coords_pca_check=repmat(offset_pca,size(coords,1),1)+(coords-repmat(offset_pca,size(coords,1),1))*orth_pca; %verify PCA
+disp(sprintf('check for pca rotation: %12.8f',max(abs(coords_pca_check(:)-coords_pca(:)))));
 [data_combined_pca,aux_out_import_combined_pca]=rs_import_coordsets(coords_pca,setfield(struct(),'opts_import',opts_import_pca));
+%
+%plot pc weights
+%
+figure;
+set(gcf,'Position',[50 100 1200 800]);
+set(gcf,'NumberTitle','off');
+set(gcf,'Name',cat(2,'pc weights: ',opts_import.label));
+imagesc(orth_pca(:,[1:dim_max_pca]),max(abs(orth_pca(:)))*[-1 1]);
+xlabel('pc');
+set(gca,'XTick',[1:dim_max_pca]);
+ylabel('orn');
+set(gca,'YTick',[1:n_orn]);
+set(gca,'YTickLabel',orn_labels);
+colorbar;
+%
+axes('Position',[0.01,0.01,0.01,0.01]); %for text
+text(0,0,get(gcf,'Name'));
+axis off;
+%
+%basic plot of combined space
 %
 opts_disp=struct;
 opts_disp.data_label_interpreter='none';
 opts_disp.set_labels=data_combined_pca.sets{1}.label;
+opts_disp.dim_select=5;
+opts_disp.coord_group_size=3;
+opts_disp.coord_group_method='list';
+opts_disp.coord_groups=[1 2 3;1 4 5];
+opts_disp.axis_label_prefix='pc';
+opts_disp.fig_name=data_combined_pca.sets{1}.label;
 aux_disp_out=rs_disp_coordsets(data_combined_pca,setfield(struct(),'opts_disp',opts_disp));
+set(aux_disp_out.opts_disp.fig_handle,'Position',[50 100 1600 1000]);
 %
-%import by_origin datasets
+axes('Position',[0.01,0.01,0.01,0.01]); %for text
+text(0,0,get(gcf,'Name'));
+axis off;
+%
+%import by_origin datasets, and project into pca space from combined dataset
 %
 n_origins=length(t_byorigin);
 opts_check=setfield(struct(),'if_warn',0);
+coords_byorigin=cell(1,n_origins);
+coords_byorigin_pca=cell(1,n_origins);
 for k=1:n_origins
-    coords=table2array(t_byorigin{k}(:,data_col_ptr+1:end));
+    coords_byorigin{k}=table2array(t_byorigin{k}(:,data_col_ptr+1:end));
+    coords_byorigin_pca{k}=repmat(offset_pca,size(coords_byorigin{k},1),1)+(coords_byorigin{k}-repmat(offset_pca,size(coords_byorigin{k},1),1))*orth_pca;
     opts_import=struct;
     opts_import.typenames=cellstr(table2array(t_byorigin{k}(:,'odor')));
     label_base=sprintf('conc: %s; av: %1.0f, %s',opts_orn_read_used.conc_string,1-opts_orn_read_used.conc_keep_label,opts_orn_read_used.panel_diag_string);
     opts_import.label=cat(2,label_base,sprintf(' origin: %s',opts_orn_read_used.origin_select_list{k})); %label for combined
     opts_import.label_long=cat(2,opts_import.label,sprintf(' %s',opts_orn_read_used.file_string));
-    [data,aux_out_import_combined]=rs_import_coordsets(coords,setfield(struct(),'opts_import',opts_import));
+    data=rs_import_coordsets(coords_byorigin{k},setfield(struct(),'opts_import',opts_import));
+    opts_import_pca.label=cat(2,'pca: ',opts_import.label);
+    opts_import_pca.label_long=cat(2,'pca: ',opts_import.label_long);
+    data_pca=rs_import_coordsets(coords_byorigin{k},setfield(struct(),'opts_import',opts_import));
     if k==1
         data_byorigin=data;
+        data_byorigin_pca=data_pca;
     else
         data_byorigin=rs_concat_coordsets(data_byorigin,data,setfield(struct(),'opts_check',opts_check));
+        data_byorigin_pca=rs_concat_coordsets(data_byorigin_pca,data_pca,setfield(struct(),'opts_check',opts_check));
     end
 end
 [data_byorigin_aligned,aux_out]=rs_align_coordsets(data_byorigin,setfield(struct(),'opts_check',opts_check));
-%concatenate, plot, pca, align, plot
+[data_byorigin_pca_aligned,aux_out]=rs_align_coordsets(data_byorigin_pca,setfield(struct(),'opts_check',opts_check));
 %
-%
+%knit, plot components, etc.
 %
 %read behavioral data
 warning('off', 'MATLAB:table:ModifiedAndSavedVarnames');
 table_beh=readtable(cat(2,path_beh,filesep,filename_beh));
 warning('on', 'MATLAB:table:ModifiedAndSavedVarnames');
 disp(sprintf('behavioral data read from %s',filename_beh));
-
-% typenames_beh=table_beh.Properties.VariableDescriptions(2:end)'; %skip the index column
-% nstims_beh=length(typenames_beh);
-% rownames_beh=table_beh.fly;
-% rownums_beh=strmatch('202',rownames_beh); %fly names are 2024_*, etc
-% %
-% data_beh=table2array(table_beh(rownums_beh,2:end))'; %rows are stimuli, cols are preps
-% nstims_beh=size(data_beh,1);
-% npreps_beh=size(data_beh,2);
-% disp(sprintf('behavioral data read for %2.0f stimuli from %2.0f preps',nstims_beh,npreps_beh));
-% %
-% if ~exist('tol') tol=10^-5; end %for matching stat calcs with matlab
-% if ~exist('dmax') dmax=5; end
-% if ~exist('dims_plot') dims_plot=[2 3];end
-% if ~exist('line_width') line_width=2; end
-% if ~exist('marker_size') marker_size=12; end
-% if ~exist('marker_size_nobeh') marker_size_nobeh=8; end
-% %
-% dmax=getinp('maximum dimension to analyze','d',[2 10],dmax);
-% dims_plot=getinp('dimensions to plot (0 for none)','d',[0 dmax],dims_plot);
-% dims_plot=setdiff(dims_plot,[0 1]);
-% if ~isempty(dims_plot)
-%     if_plain=getinp('1 to also plot spaces without color-by-behavior','d',[0 1],0);
-% end
-% %
-% if ~exist('opts_read') opts_read=struct(); end
-% opts_read.input_type=1; %just data
-% opts_read.if_warn=0; %may have different sets of stimuli or stimuli in different orders
-% opts_read.if_auto=1; %no confirmation needed
-% opts_read.type_class_def='hlid';
-% opts_read.type_coords_def='zeros';
-% opts_read.type_class_aux=opts_read.type_class_def;
-% opts_read.ui_filter='*coords*consensus*sf0*dff*pr-all*';
-% opts_read.if_log=0;
-% %
-% if ~exist('opts_check') opts_check=struct(); end
-% opts_check.if_warn=0;
-% %
-% if ~exist('opts_disp') opts_disp=struct(); end
-% opts_disp.coord_group_method='keeplow';
-% opts_disp.if_legend=0;
-% opts_disp.callout_amount=0.5;
-% opts_disp.set_markersizes=marker_size;
-% opts_disp.set_colors='k';
-% %
-% aux=struct;
-% aux.nsets=0;
-% aux.opts_check=opts_check;
-% aux.opts_read=opts_read;
-% %
-% fullnames=[];
-% [data_read,aux_read_out]=rs_get_coordsets(fullnames,aux);
-% nsets=length(data_read.sets);
-% disp(sprintf(' %3.0f sets read.',nsets));
-% %
-% beh_string=filename_beh;
-% %
-% %calculate and plot
-% hlid_vi_coords_behav_do;
+% see HLID_VI_COORDS_BEHAV_RS

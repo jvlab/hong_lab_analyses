@@ -1,6 +1,6 @@
 %hlid_vi_coords_behav_do: calculate regression against behavior and plot
 %
-% See also: HLID_VI_COORDS_BEHAV_AUTO_RS, HLI_VI_COORDS_BEHAV_RS, RS_DISP_COORDSETS.
+% See also: HLID_VI_COORDS_BEHAV_AUTO_RS, HLID_VI_COORDS_BEHAV_RS, RS_DISP_COORDSETS.
 %
 if ~exist('if_savefig') if_savefig=0; end
 if ~exist('if_closefig') if_closefig=0; end
