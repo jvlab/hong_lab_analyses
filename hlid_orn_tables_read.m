@@ -23,7 +23,7 @@ function [t_combined,t_byorigin,t_read,opts_used]=hlid_orn_tables_read(opts)
 %  t_combined: combined tables, after selection by origin, concentration, etc.
 %  t_byorigin: cell array, t_combined, one for each origin
 %  t_read: the raw tables as read, unselected
-%  opts_used:options used
+%  opts_used:options used, along with convenient labeling strings
 %
 %   See also:  HLID_ORN_TABLES_PROC_RS.
 %
@@ -45,6 +45,7 @@ opts=filldefault(opts,'conc_separator','@');
 opts=filldefault(opts,'last_meta_column','diagF');
 %
 panel_diag_strings={'panel','diag','panel+diag'};
+conc_strings={'low','high','all'};
 %
 data=struct;
 %read and concatenate tables
@@ -62,7 +63,12 @@ t_read=cell(1,n_files);
 t_combined=[];
 t_byorigin=[];
 t_concat=[];
+opts.file_string=[];
 for k=1:n_files
+    opts.file_string=cat(2,opts.file_string,opts.files{k});
+    if k<n_files
+        opts.file_string=cat(2,opts.file_string,'+');
+    end
     fullname=(cat(2,opts.path_orn_tables,filesep,opts.files{k}));
     fullname=strrep(cat(2,fullname,'.mat'),'.mat.mat','.mat');
     if exist(fullname,'file')
@@ -116,17 +122,25 @@ if ~isempty(t_concat)
             opts.origin_select_list={opts.origin_select_list};
         end
     end
+    n_origins=length(opts.origin_select_list);
+    opts.origin_select_string=[];
+    for k=1:n_origins
+        opts.origin_select_string=cat(2,opts.origin_select_string,opts.origin_select_list{k});
+        if k<n_origins
+            opts.origin_select_string=cat(2,opts.origin_select_string,'+');
+        end
+    end
     %
     if isempty(opts.origin_keep_label)
         opts.origin_keep_label=getinp('1 to keep origin label in stim label in combined file, 0 to omit, 2 to keep in byorigin-tables as well','d',[0 2],double(length(origin_list)>1));
     end
-
     if isempty(opts.conc_select_all)
         opts.conc_select_all=getinp('1 to use all concentrations, 0 to just use highest, -1 to just use lowest','d',[-1 1],1);
     end
     if isempty(opts.conc_keep_label)
         opts.conc_keep_label=getinp('1 to keep concentration label in stim label, 0 to omit','d',[0 1],max(opts.conc_select_all,0));
     end
+    opts.conc_string=conc_strings{opts.conc_select_all+2};
     %
     %select based on panel or diagnostic
     %
@@ -148,7 +162,6 @@ if ~isempty(t_concat)
             t_pd=[t_panel;t_diag];
     end
     t_origin=[];
-    n_origins=length(opts.origin_select_list);
     n_odorants_each=zeros(n_origins);
     t_byorigin=cell(1,n_origins);
     for k=1:n_origins
