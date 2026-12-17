@@ -22,7 +22,7 @@ if ~exist('set_colors') set_colors={'k',[0.5 0 0.5],'r',[.1 .6 0],'c'}; end
 if ~exist('coord_groups') coord_groups=[1 2 3;1 4 5;2 3 4; 3 4 5]; end
 if ~exist('dim_select') dim_select=max(coord_groups(:)); end
 if ~exist('coord_group_size') coord_group_size=size(coord_groups,2); end
-if ~exist('fig_position') fig_position=[50 100 1600 1000]; end
+if ~exist('fig_position') fig_position=[50 100 1500 1000]; end
 %
 if ~exist('path_orn_tables') path_orn_tables='.\data\orn_tables\'; end
 if ~exist('path_beh') path_beh='C:\Users\jdvicto\OneDrive - Weill Cornell Medicine\CloudStorage\From_HongLab\HongLabOrig_for_jdv\volumetric_KC'; end
