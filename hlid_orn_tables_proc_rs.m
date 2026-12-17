@@ -18,8 +18,13 @@ hlid_setup;
 %
 if ~exist('dim_max_pca') dim_max_pca=16; end
 %
-if ~exist('path_orn_tables') path_orn_tables='.\data\orn_tables\'; end
+if ~exist('set_colors') set_colors={'k',[0.5 0 0.5],'r',[.1 .6 0],'c'}; end
+if ~exist('coord_groups') coord_groups=[1 2 3;1 4 5;2 3 4; 3 4 5]; end
+if ~exist('dim_select') dim_select=max(coord_groups(:)); end
+if ~exist('coord_group_size') coord_group_size=size(coord_groups,2); end
+if ~exist('fig_position') fig_position=[50 100 1600 1000]; end
 %
+if ~exist('path_orn_tables') path_orn_tables='.\data\orn_tables\'; end
 if ~exist('path_beh') path_beh='C:\Users\jdvicto\OneDrive - Weill Cornell Medicine\CloudStorage\From_HongLab\HongLabOrig_for_jdv\volumetric_KC'; end
 if ~exist('filename_beh') filename_beh='attractiveness_per_fly_overview.xlsx'; end
 %
@@ -79,20 +84,21 @@ axis off;
 %
 %basic plot of combined space
 %
+disp('plotting combined space in its principal components');
 opts_disp=struct;
 opts_disp.data_label_interpreter='none';
 opts_disp.set_labels=data_combined_pca.sets{1}.label;
-opts_disp.dim_select=5;
-opts_disp.coord_group_size=3;
+opts_disp.dim_select=dim_select;
+opts_disp.coord_group_size=coord_group_size;
 opts_disp.coord_group_method='list';
-opts_disp.coord_groups=[1 2 3;1 4 5];
+opts_disp.coord_groups=coord_groups;
 opts_disp.axis_label_prefix='pc';
 opts_disp.fig_name=data_combined_pca.sets{1}.label;
+opts_disp.fig_position=fig_position;
 aux_disp_out=rs_disp_coordsets(data_combined_pca,setfield(struct(),'opts_disp',opts_disp));
-set(aux_disp_out.opts_disp.fig_handle,'Position',[50 100 1600 1000]);
 %
 axes('Position',[0.01,0.01,0.01,0.01]); %for text
-text(0,0,get(gcf,'Name'));
+text(0,0,get(gcf,'Name'),'Interpreter','none');
 axis off;
 %
 %import byorigin datasets, and project into pca space from combined dataset
@@ -124,14 +130,21 @@ end
 [data_byorigin_aligned,aux_out]=rs_align_coordsets(data_byorigin,setfield(struct(),'opts_check',opts_check));
 [data_byorigin_pca_aligned,aux_out]=rs_align_coordsets(data_byorigin_pca,setfield(struct(),'opts_check',opts_check));
 %
-%plot byorigin
+%plot byorigin, and connect points from same datasets
 %
+disp('plotting by-origin spaces in the principal components of the combined space');
 opts_disp_byorigin=opts_disp;
+opts_disp_byorigin.fig_name=sprintf('%s conc:%s %s',opts_orn_read_used.file_string,opts_orn_read_used.conc_string,opts_orn_read_used.panel_diag_string);
 opts_disp_byorigin.set_labels=opts_orn_read_used.origin_select_list;
-opts_disp_byorigin.set_colors={'k',[0.4 0 0.4],'r',[.1 .6 0],'c'};
+opts_disp_byorigin.set_colors=set_colors;
 opts_disp_byorigin.data_label_setsel_method='all'; 
+opts_disp_byorigin.connect_sets_method='all'; 
 aux_disp_byorigin_out=rs_disp_coordsets(data_byorigin_pca_aligned,setfield(struct(),'opts_disp',opts_disp_byorigin));
 set(aux_disp_byorigin_out.opts_disp.fig_handle,'Position',[50 100 1600 1000]);
+%
+axes('Position',[0.01,0.01,0.01,0.01]); %for text
+text(0,0,get(gcf,'Name'),'Interpreter','none');
+axis off;
 %
 %knit, plot components, etc.
 %

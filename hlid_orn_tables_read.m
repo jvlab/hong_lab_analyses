@@ -138,7 +138,7 @@ if ~isempty(t_concat)
         opts.conc_select_all=getinp('1 to use all concentrations, 0 to just use highest, -1 to just use lowest','d',[-1 1],1);
     end
     if isempty(opts.conc_keep_label)
-        opts.conc_keep_label=getinp('1 to keep concentration label in stim label, 0 to omit','d',[0 1],max(opts.conc_select_all,0));
+        opts.conc_keep_label=getinp('1 to keep concentration label in stim label, 0 to omit (1 will prevent averaging across concentrations)','d',[0 1],max(opts.conc_select_all,0));
     end
     opts.conc_string=conc_strings{opts.conc_select_all+2};
     %
