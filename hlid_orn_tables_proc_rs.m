@@ -46,7 +46,7 @@ label_base=sprintf('conc: %s; av: %1.0f, %s',opts_orn_read_used.conc_string,1-op
 opts_import.label=cat(2,label_base,sprintf(' origin: %s; av: %1.0f',opts_orn_read_used.origin_select_string,1-opts_orn_read_used.origin_keep_label)); %label for combined
 opts_import.label_long=cat(2,opts_import.label,sprintf(' %s',opts_orn_read_used.file_string));
 [data_combined,aux_out_import_combined]=rs_import_coordsets(coords,setfield(struct(),'opts_import',opts_import));
-%pca rotaton for combined dataset
+%pca rotation for combined dataset
 opts_import_pca=opts_import;
 opts_import_pca.label=cat(2,'pca: ',opts_import.label);
 opts_import_pca.label_long=cat(2,'pca: ',opts_import.label_long);
@@ -95,7 +95,7 @@ axes('Position',[0.01,0.01,0.01,0.01]); %for text
 text(0,0,get(gcf,'Name'));
 axis off;
 %
-%import by_origin datasets, and project into pca space from combined dataset
+%import byorigin datasets, and project into pca space from combined dataset
 %
 n_origins=length(t_byorigin);
 opts_check=setfield(struct(),'if_warn',0);
@@ -112,7 +112,7 @@ for k=1:n_origins
     data=rs_import_coordsets(coords_byorigin{k},setfield(struct(),'opts_import',opts_import));
     opts_import_pca.label=cat(2,'pca: ',opts_import.label);
     opts_import_pca.label_long=cat(2,'pca: ',opts_import.label_long);
-    data_pca=rs_import_coordsets(coords_byorigin{k},setfield(struct(),'opts_import',opts_import));
+    data_pca=rs_import_coordsets(coords_byorigin_pca{k},setfield(struct(),'opts_import',opts_import));
     if k==1
         data_byorigin=data;
         data_byorigin_pca=data_pca;
@@ -123,6 +123,15 @@ for k=1:n_origins
 end
 [data_byorigin_aligned,aux_out]=rs_align_coordsets(data_byorigin,setfield(struct(),'opts_check',opts_check));
 [data_byorigin_pca_aligned,aux_out]=rs_align_coordsets(data_byorigin_pca,setfield(struct(),'opts_check',opts_check));
+%
+%plot byorigin
+%
+opts_disp_byorigin=opts_disp;
+opts_disp_byorigin.set_labels=opts_orn_read_used.origin_select_list;
+opts_disp_byorigin.set_colors={'k',[0.4 0 0.4],'r',[.1 .6 0],'c'};
+opts_disp_byorigin.data_label_setsel_method='all'; 
+aux_disp_byorigin_out=rs_disp_coordsets(data_byorigin_pca_aligned,setfield(struct(),'opts_disp',opts_disp_byorigin));
+set(aux_disp_byorigin_out.opts_disp.fig_handle,'Position',[50 100 1600 1000]);
 %
 %knit, plot components, etc.
 %
