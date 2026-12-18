@@ -4,11 +4,12 @@
 % more panel and diagnostic odors have been affine-adjusted
 %
 % eventually, to create coordinate sets, do various kinds of merge, to compare with kenyon cell datasets and compare with behavior
-%  %need to connect same stimuli from different datasets
-%  %need to color-code by dataset
+%  %flip pc's so that allhave positive skewness (this could be an option in psg_pcaoffset, but should also be done in rs/matlab/dependencies
+
+%  %connect ponts of differnt concentrations but same odorants
 %  %bring out stats of pca
 %  %use pca from the whole space as the way to plot the components
-% set up scenarios for initial read, so that combined space coudl be built
+% set up scenarios for initial read, so that combined space could be built
 % with or without averaging across origins or concentrations
 %
 %   See also:  HLID_SETUP, HLID_ORN_TABLES_READ, RS_IMPORT_COORDSETS, RS_CONCAT_COORDSETS, RS_DISP_COORDSETS,
