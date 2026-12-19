@@ -1,15 +1,13 @@
 % hlid_orn_tables_proc_rs: read orn and process responses from several panels
 %
-% This uses the tables created by Jon Drover, in which responses to one or
-% more panel and diagnostic odors have been affine-adjusted
+% This uses the tables created by Jon Drover, in which responses to one or more panel and diagnostic odors have been affine-adjusted
 %
-% eventually:
+% to do:
 % 
 %  * also merge agnostic to orn's
 %  * to compare with kenyon cell datasets and compare with behavior
-%  * connect ponts of differnt concentrations but same odorants
+%  * connect points of differnt concentrations but same odorants
 %  * bring out stats of pca
-% * set up scenarios for initial read, so that combined space could be built with or without averaging across origins or concentrations
 %
 %   See also:  HLID_SETUP, HLID_ORN_TABLES_READ, RS_IMPORT_COORDSETS, RS_CONCAT_COORDSETS, RS_DISP_COORDSETS,
 %     PSG_PCAOFFSET, HLID_VI_COORDS_BEHAV_RS.
@@ -32,11 +30,38 @@ if ~exist('filename_beh') filename_beh='attractiveness_per_fly_overview.xlsx'; e
 if ~exist('opts_orn_read')
     opts_orn_read=struct;
 end
-opts_orn_read=filldefault(opts_orn_read,'path_orn_tables',path_orn_tables);
-opts_orn_read=filldefault(opts_orn_read,'origin_select_all',1);
-opts_orn_read=filldefault(opts_orn_read,'origin_keep_label',0);
-opts_orn_read=filldefault(opts_orn_read,'conc_select_all',[]);
-opts_orn_read=filldefault(opts_orn_read,'conc_keep_label',[]);
+scenarios=cell(0);
+scenarios{1}.desc='average across origins, use ORN identity, pca, high concentration only';
+scenarios{2}.desc='average across origins, use ORN identity, pca, all concentrations, keep concentrations separate';
+scenarios{3}.desc='average across origins, use ORN identity, pca, all concentrations, average across concentrations';
+%
+scenarios{1}.opts.path_orn_tables=path_orn_tables;
+scenarios{1}.opts.origin_select_all=1;
+scenarios{1}.opts.origin_keep_label=0;
+scenarios{1}.opts.conc_select_all=0;
+scenarios{1}.opts.conc_keep_label=0;
+%
+scenarios{2}.opts=scenarios{1}.opts;
+scenarios{2}.opts.conc_select_all=1;
+scenarios{2}.opts.conc_keep_label=1;
+%
+scenarios{3}.opts=scenarios{1}.opts;
+scenarios{3}.opts.conc_select_all=1;
+scenarios{3}.opts.conc_keep_label=0;
+%
+n_scenarios=length(scenarios);
+for k=1:n_scenarios
+    disp(sprintf(' %1.0f->%s',k,scenarios{k}.desc));
+end
+sc=0;
+while (sc==0)
+    sc=getinp('choice (negative to choose origins)','d',[-n_scenarios n_scenarios]);
+end
+opts_orn_read=scenarios{abs(sc)}.opts;
+if sc<0
+    opts_orn_read.origin_select_all=0;
+    opts_orn_read.origin_select_list=[];
+end
 %
 [t_combined,t_byorigin,t_read,opts_orn_read_used]=hlid_orn_tables_read(opts_orn_read);
 data_col_ptr=strmatch(opts_orn_read_used.last_meta_column,t_combined.Properties.VariableNames,'exact');
@@ -83,6 +108,9 @@ colorbar;
 axes('Position',[0.01,0.01,0.01,0.01]); %for text
 text(0,0,get(gcf,'Name'));
 axis off;
+axes('Position',[0.01,0.04,0.01,0.01]); %for text
+text(0,0,scenarios{abs(sc)}.desc);
+axis off;
 %
 %basic plot of combined space
 %
@@ -101,6 +129,9 @@ aux_disp_out=rs_disp_coordsets(data_combined_pca,setfield(struct(),'opts_disp',o
 %
 axes('Position',[0.01,0.01,0.01,0.01]); %for text
 text(0,0,get(gcf,'Name'),'Interpreter','none');
+axis off;
+axes('Position',[0.01,0.04,0.01,0.01]); %for text
+text(0,0,scenarios{abs(sc)}.desc);
 axis off;
 %
 %import byorigin datasets, and project into pca space from combined dataset
@@ -142,10 +173,12 @@ opts_disp_byorigin.set_colors=set_colors;
 opts_disp_byorigin.data_label_setsel_method='all'; 
 opts_disp_byorigin.connect_sets_method='all'; 
 aux_disp_byorigin_out=rs_disp_coordsets(data_byorigin_pca_aligned,setfield(struct(),'opts_disp',opts_disp_byorigin));
-set(aux_disp_byorigin_out.opts_disp.fig_handle,'Position',[50 100 1600 1000]);
 %
 axes('Position',[0.01,0.01,0.01,0.01]); %for text
 text(0,0,get(gcf,'Name'),'Interpreter','none');
+axis off;
+axes('Position',[0.01,0.04,0.01,0.01]); %for text
+text(0,0,scenarios{abs(sc)}.desc);
 axis off;
 %
 %knit, plot components, etc.
