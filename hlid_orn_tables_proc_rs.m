@@ -3,14 +3,13 @@
 % This uses the tables created by Jon Drover, in which responses to one or
 % more panel and diagnostic odors have been affine-adjusted
 %
-% eventually, to create coordinate sets, do various kinds of merge, to compare with kenyon cell datasets and compare with behavior
-%  %flip pc's so that allhave positive skewness (this could be an option in psg_pcaoffset, but should also be done in rs/matlab/dependencies
-
-%  %connect ponts of differnt concentrations but same odorants
-%  %bring out stats of pca
-%  %use pca from the whole space as the way to plot the components
-% set up scenarios for initial read, so that combined space could be built
-% with or without averaging across origins or concentrations
+% eventually:
+% 
+%  * also merge agnostic to orn's
+%  * to compare with kenyon cell datasets and compare with behavior
+%  * connect ponts of differnt concentrations but same odorants
+%  * bring out stats of pca
+% * set up scenarios for initial read, so that combined space could be built with or without averaging across origins or concentrations
 %
 %   See also:  HLID_SETUP, HLID_ORN_TABLES_READ, RS_IMPORT_COORDSETS, RS_CONCAT_COORDSETS, RS_DISP_COORDSETS,
 %     PSG_PCAOFFSET, HLID_VI_COORDS_BEHAV_RS.
@@ -24,6 +23,7 @@ if ~exist('coord_groups') coord_groups=[1 2 3;1 4 5;2 3 4; 3 4 5]; end
 if ~exist('dim_select') dim_select=max(coord_groups(:)); end
 if ~exist('coord_group_size') coord_group_size=size(coord_groups,2); end
 if ~exist('fig_position') fig_position=[50 100 1500 1000]; end
+if ~exist('if_skewpos') if_skewpos=1; end
 %
 if ~exist('path_orn_tables') path_orn_tables='.\data\orn_tables\'; end
 if ~exist('path_beh') path_beh='C:\Users\jdvicto\OneDrive - Weill Cornell Medicine\CloudStorage\From_HongLab\HongLabOrig_for_jdv\volumetric_KC'; end
@@ -59,6 +59,7 @@ opts_import_pca.label_long=cat(2,'pca: ',opts_import.label_long);
 offset_pca=zeros(1,size(coords,2));
 opts_pca=struct;
 opts_pca.nd_max=min(dim_max_pca,size(coords,2));
+opts_pca.if_skewpos=if_skewpos;
 [coords_pca,recon_coords,var_ex,var_tot,coord_maxdiff,opts_pca_used]=psg_pcaoffset(coords,offset_pca,opts_pca); %do PCA
 orth_pca=opts_pca_used.qv;
 coords_pca_check=repmat(offset_pca,size(coords,1),1)+(coords-repmat(offset_pca,size(coords,1),1))*orth_pca; %verify PCA
