@@ -6,7 +6,6 @@
 % 
 %  * also merge agnostic to orn's
 %  * to compare with kenyon cell datasets and compare with behavior
-%  * connect points of differnt concentrations but same odorants
 %  * bring out stats of pca
 %
 %   See also:  HLID_SETUP, HLID_ORN_TABLES_READ, RS_IMPORT_COORDSETS, RS_CONCAT_COORDSETS, RS_DISP_COORDSETS,
@@ -128,6 +127,54 @@ opts_disp.axis_label_prefix='pc';
 opts_disp.fig_name=data_combined_pca.sets{1}.label;
 opts_disp.fig_position=fig_position;
 aux_disp_out=rs_disp_coordsets(data_combined_pca,setfield(struct(),'opts_disp',opts_disp));
+%
+axes('Position',[0.01,0.01,0.01,0.01]); %for text
+text(0,0,get(gcf,'Name'),'Interpreter','none');
+axis off;
+axes('Position',[0.01,0.04,0.01,0.01]); %for text
+text(0,0,scenarios{abs(sc)}.desc);
+axis off;
+%
+%determine if there are data points that differ only in concentration, and if so, plot with these connected
+%
+typenames_orig=data_combined_pca.sas{1}.typenames;
+n_stims=length(typenames_orig);
+odor_names=cell(n_stims,1);
+conc_strings=cell(n_stims,1);
+conc_firstvals=NaN(n_stims,1);
+for k=1:n_stims
+    cptr=min(find(typenames_orig{k}==opts_orn_read_used.conc_separator));
+    if isempty(cptr)
+        odor_names{k}=typenames_orig{k};
+    else
+        odor_names{k}=typenames_orig{k}(1:cptr-1);
+        conc_strings{k}=typenames_orig{k}(cptr+1:end);
+        cv=str2num(conc_strings{k});
+        if length(cv)>0
+            conc_firstvals(k)=cv(1);
+        end
+    end
+end
+connect_ptrs=zeros(0,2);
+odor_names_unique=unique(odor_names);
+data_label_override=typenames_orig;
+if length(odor_names_unique)<n_stims
+    for k=1:length(odor_names_unique)
+        matches=strmatch(odor_names_unique{k},odor_names,'exact');
+        if length(matches)>1
+            [cv_sort,idx]=sort(conc_firstvals(matches));
+            matches=matches(idx); % sort matches in order of concentration
+            connect_ptrs=[connect_ptrs;[matches(1:end-1) matches(2:end)]];
+            data_label_override(matches(1:end-1))=conc_strings(matches(1:end-1));
+        end
+    end
+end
+opts_disp2=opts_disp;
+opts_disp2.fig_name=cat(2,opts_disp.fig_name,' concs connected');
+opts_disp2.data_label_override=data_label_override;
+opts_disp2.connect_data_method='list';
+opts_disp2.connect_data_list=connect_ptrs;
+aux_disp_out2=rs_disp_coordsets(data_combined_pca,setfield(struct(),'opts_disp',opts_disp2));
 %
 axes('Position',[0.01,0.01,0.01,0.01]); %for text
 text(0,0,get(gcf,'Name'),'Interpreter','none');
