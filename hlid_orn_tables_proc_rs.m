@@ -35,6 +35,8 @@ scenarios{1}.desc='average across origins, use ORN identity, pca, high concentra
 scenarios{2}.desc='average across origins, use ORN identity, pca, all concentrations, keep concentrations separate';
 scenarios{3}.desc='average across origins, use ORN identity, pca, all concentrations, average across concentrations';
 %
+scenarios{1}.opts=opts_orn_read;
+%
 scenarios{1}.opts.path_orn_tables=path_orn_tables;
 scenarios{1}.opts.origin_select_all=1;
 scenarios{1}.opts.origin_keep_label=0;

@@ -152,7 +152,7 @@ if ~isempty(t_concat)
     end
     opts.panel_diag_string=panel_diag_strings{opts.panel_diag_select};
     t_panel=t_concat(t_concat.diagF=='panel',:);
-    t_diag=t_concat(t_concat.diagF=='diag',:);
+    t_diag=t_concat(t_concat.diagF=='diagnostic',:);
     switch opts.panel_diag_string
         case 'panel'
             t_pd=t_panel;
