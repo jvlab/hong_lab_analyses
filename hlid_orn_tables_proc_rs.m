@@ -246,7 +246,7 @@ disp(overlaps'*overlaps);
 h=overlap_heuristics(overlaps);
 disp(sprintf('dimension limit estimated at %3.0f (limit due to un-duplicated stimuli: %3.0f, limit due to number of overlapping distances: %3.0f)',...
     h.dmax,h.dmax_free,h.dmax_constraints));
-dim_max_knit_use=getinp('maximum dimension to knit (0 to skip)','d',[0 min(h.dmax,dim_max_knit)],min(h.dmax,dim_max_knit));    
+dim_max_knit_use=getinp('maximum dimension to knit (0 to skip)','d',[0 dim_max_knit],max(0,min(h.dmax,dim_max_knit)));    
 if dim_max_knit_use>0%
     disp('knitting by-origin pca spaces');
     opts_knit=struct;
