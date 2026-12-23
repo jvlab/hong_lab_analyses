@@ -4,16 +4,18 @@
 %
 % to do:
 % 
-%  * also merge agnostic to orn's
+%  * compare agnostic to orn merge with merge based on orn registration
 %  * to compare with kenyon cell datasets and compare with behavior
 %  * bring out stats of pca
 %
-%   See also:  HLID_SETUP, HLID_ORN_TABLES_READ, RS_IMPORT_COORDSETS, RS_CONCAT_COORDSETS, RS_DISP_COORDSETS,
+%   See also:  HLID_SETUP, HLID_ORN_TABLES_READ, RS_IMPORT_COORDSETS, RS_CONCAT_COORDSETS, RS_DISP_COORDSETS, 
+%     RS_ALIGN_COORDSETS, RS_KNIT_COORDSETS, OVERLAP_HEURISTICS,
 %     PSG_PCAOFFSET, HLID_VI_COORDS_BEHAV_RS.
 %
 hlid_setup;
 %
 if ~exist('dim_max_pca') dim_max_pca=16; end
+if ~exist('dim_max_knit') dim_max_knit=7; end
 %
 if ~exist('set_colors') set_colors={'k',[0.5 0 0.5],'r',[.1 .6 0],'c'}; end
 if ~exist('coord_groups') coord_groups=[1 2 3;1 4 5;2 3 4; 3 4 5]; end
@@ -169,19 +171,21 @@ if length(odor_names_unique)<n_stims
         end
     end
 end
-opts_disp2=opts_disp;
-opts_disp2.fig_name=cat(2,opts_disp.fig_name,' concs connected');
-opts_disp2.data_label_override=data_label_override;
-opts_disp2.connect_data_method='list';
-opts_disp2.connect_data_list=connect_ptrs;
-aux_disp_out2=rs_disp_coordsets(data_combined_pca,setfield(struct(),'opts_disp',opts_disp2));
-%
-axes('Position',[0.01,0.01,0.01,0.01]); %for text
-text(0,0,get(gcf,'Name'),'Interpreter','none');
-axis off;
-axes('Position',[0.01,0.04,0.01,0.01]); %for text
-text(0,0,scenarios{abs(sc)}.desc);
-axis off;
+if ~isempty(connect_ptrs)
+    opts_disp2=opts_disp;
+    opts_disp2.fig_name=cat(2,opts_disp.fig_name,' concs connected');
+    opts_disp2.data_label_override=data_label_override;
+    opts_disp2.connect_data_method='list';
+    opts_disp2.connect_data_list=connect_ptrs;
+    aux_disp_out2=rs_disp_coordsets(data_combined_pca,setfield(struct(),'opts_disp',opts_disp2));
+    %
+    axes('Position',[0.01,0.01,0.01,0.01]); %for text
+    text(0,0,get(gcf,'Name'),'Interpreter','none');
+    axis off;
+    axes('Position',[0.01,0.04,0.01,0.01]); %for text
+    text(0,0,scenarios{abs(sc)}.desc);
+    axis off;
+end
 %
 %import byorigin datasets, and project into pca space from combined dataset
 %
@@ -209,8 +213,8 @@ for k=1:n_origins
         data_byorigin_pca=rs_concat_coordsets(data_byorigin_pca,data_pca,setfield(struct(),'opts_check',opts_check));
     end
 end
-[data_byorigin_aligned,aux_out]=rs_align_coordsets(data_byorigin,setfield(struct(),'opts_check',opts_check));
-[data_byorigin_pca_aligned,aux_out]=rs_align_coordsets(data_byorigin_pca,setfield(struct(),'opts_check',opts_check));
+[data_byorigin_aligned,aux_out_aligned]=rs_align_coordsets(data_byorigin,setfield(struct(),'opts_check',opts_check));
+[data_byorigin_pca_aligned,aux_out_pca_aligned]=rs_align_coordsets(data_byorigin_pca,setfield(struct(),'opts_check',opts_check));
 %
 %plot byorigin, and connect points from same datasets
 %
@@ -221,6 +225,10 @@ opts_disp_byorigin.set_labels=opts_orn_read_used.origin_select_list;
 opts_disp_byorigin.set_colors=set_colors;
 opts_disp_byorigin.data_label_setsel_method='all'; 
 opts_disp_byorigin.connect_sets_method='all'; 
+%opts_disp_byorigin.data_label_override=data_label_override; %do not
+%override labels; need full labels since odorants with different concentrations may be in different datasets, and therefore not connected
+opts_disp_byorigin.connect_data_method='list';
+opts_disp.byorigin.connect_data_list=connect_ptrs;
 aux_disp_byorigin_out=rs_disp_coordsets(data_byorigin_pca_aligned,setfield(struct(),'opts_disp',opts_disp_byorigin));
 %
 axes('Position',[0.01,0.01,0.01,0.01]); %for text
@@ -230,11 +238,46 @@ axes('Position',[0.01,0.04,0.01,0.01]); %for text
 text(0,0,scenarios{abs(sc)}.desc);
 axis off;
 %
-%knit, plot components, etc.
+%knit based on individual pcas if there are sufficient overlaps
+%
+overlaps=aux_out_aligned.ovlp_array;
+disp('data table');
+disp(overlaps'*overlaps);
+h=overlap_heuristics(overlaps);
+disp(sprintf('dimension limit estimated at %3.0f (limit due to un-duplicated stimuli: %3.0f, limit due to number of overlapping distances: %3.0f)',...
+    h.dmax,h.dmax_free,h.dmax_constraints));
+dim_max_knit_use=getinp('maximum dimension to knit (0 to skip)','d',[0 min(h.dmax,dim_max_knit)],min(h.dmax,dim_max_knit));    
+if dim_max_knit_use>0%
+    disp('knitting by-origin pca spaces');
+    opts_knit=struct;
+    opts_knit.allow_scale=0;
+    opts_knit.allow_offset=1;
+    opts_knit.if_stats=1;
+    opts_knit.nshuffs=100;
+    opts_knit.dim_max_in=dim_max_knit_use;
+    aux_knit=struct;
+    aux_knit.opts_check.if_warn=0;
+    [data_byorigin_pca_knit,aux_knit_out]=rs_knit_coordsets(data_byorigin_pca_aligned,setfield(aux_knit,'opts_knit',opts_knit));
+    %
+    %plot in its space
+    %
+    disp('plotting knitted space in its principal components');
+    opts_disp_knit=opts_disp;
+    opts_disp_knit.fig_name=cat(2,opts_disp.fig_name,' from ORN-agnoistic knitting');
+    aux_disp_knit_out=rs_disp_coordsets(data_byorigin_pca_knit,setfield(struct(),'opts_disp',opts_disp_knit));
+    %
+    axes('Position',[0.01,0.01,0.01,0.01]); %for text
+    text(0,0,get(gcf,'Name'),'Interpreter','none');
+    axis off;
+    axes('Position',[0.01,0.04,0.01,0.01]); %for text
+    text(0,0,scenarios{abs(sc)}.desc);
+    axis off;
+end
 %
 %read behavioral data
+%
 warning('off', 'MATLAB:table:ModifiedAndSavedVarnames');
 table_beh=readtable(cat(2,path_beh,filesep,filename_beh));
 warning('on', 'MATLAB:table:ModifiedAndSavedVarnames');
 disp(sprintf('behavioral data read from %s',filename_beh));
-% see HLID_VI_COORDS_BEHAV_RS
+% see hlid_vi_coords_behav_rs
