@@ -304,6 +304,12 @@ if dim_max_knit_use>=max(coord_groups(:))
     axes('Position',[0.01,0.04,0.01,0.01]); %for text
     text(0,0,scenarios{abs(sc)}.desc);
     axis off;
+    %calculate Procrustes stats
+    dprocrustes=zeros(1,dim_max_knit_use);
+    for k=1:dim_max_knit_use
+        dprocrustes(k)=procrustes(data_compare.ds{2}{k},data_compare.ds{1}{k},'Scaling',false);
+        disp(sprintf(' dim %3.0f: Procrustes d (merge by ORN -> merge by knitting:  %7.5f',k,dprocrustes(k)));
+    end
 end
 %
 %read behavioral data
