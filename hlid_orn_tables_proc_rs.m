@@ -4,7 +4,6 @@
 %
 % to do:
 % 
-%  * compare agnostic to orn merge with merge based on orn registration
 %  * to compare with kenyon cell datasets and compare with behavior
 %  * bring out stats of pca
 %
@@ -16,6 +15,7 @@ hlid_setup;
 %
 if ~exist('dim_max_pca') dim_max_pca=16; end
 if ~exist('dim_max_knit') dim_max_knit=7; end
+if ~exist('nshuffs') nshuffs=100; end
 %
 if ~exist('set_colors') set_colors={'k',[0.5 0 0.5],'r',[.1 .6 0],'c'}; end
 if ~exist('coord_groups') coord_groups=[1 2 3;1 4 5;2 3 4; 3 4 5]; end
@@ -27,6 +27,9 @@ if ~exist('if_skewpos') if_skewpos=1; end
 if ~exist('path_orn_tables') path_orn_tables='.\data\orn_tables\'; end
 if ~exist('path_beh') path_beh='C:\Users\jdvicto\OneDrive - Weill Cornell Medicine\CloudStorage\From_HongLab\HongLabOrig_for_jdv\volumetric_KC'; end
 if ~exist('filename_beh') filename_beh='attractiveness_per_fly_overview.xlsx'; end
+%
+opts_check=setfield(struct(),'if_warn',0);
+aux_nocheck=setfield(struct(),'opts_check',opts_check);
 %
 if ~exist('opts_orn_read')
     opts_orn_read=struct;
@@ -43,6 +46,7 @@ scenarios{1}.opts.origin_select_all=1;
 scenarios{1}.opts.origin_keep_label=0;
 scenarios{1}.opts.conc_select_all=0;
 scenarios{1}.opts.conc_keep_label=0;
+scenarios{1}.opts.panel_diag_select=[];
 %
 scenarios{2}.opts=scenarios{1}.opts;
 scenarios{2}.opts.conc_select_all=1;
@@ -190,7 +194,6 @@ end
 %import byorigin datasets, and project into pca space from combined dataset
 %
 n_origins=length(t_byorigin);
-opts_check=setfield(struct(),'if_warn',0);
 coords_byorigin=cell(1,n_origins);
 coords_byorigin_pca=cell(1,n_origins);
 for k=1:n_origins
@@ -209,12 +212,12 @@ for k=1:n_origins
         data_byorigin=data;
         data_byorigin_pca=data_pca;
     else
-        data_byorigin=rs_concat_coordsets(data_byorigin,data,setfield(struct(),'opts_check',opts_check));
-        data_byorigin_pca=rs_concat_coordsets(data_byorigin_pca,data_pca,setfield(struct(),'opts_check',opts_check));
+        data_byorigin=rs_concat_coordsets(data_byorigin,data,aux_nocheck);
+        data_byorigin_pca=rs_concat_coordsets(data_byorigin_pca,data_pca,aux_nocheck);
     end
 end
-[data_byorigin_aligned,aux_out_aligned]=rs_align_coordsets(data_byorigin,setfield(struct(),'opts_check',opts_check));
-[data_byorigin_pca_aligned,aux_out_pca_aligned]=rs_align_coordsets(data_byorigin_pca,setfield(struct(),'opts_check',opts_check));
+[data_byorigin_aligned,aux_out_aligned]=rs_align_coordsets(data_byorigin,aux_nocheck);
+[data_byorigin_pca_aligned,aux_out_pca_aligned]=rs_align_coordsets(data_byorigin_pca,aux_nocheck);
 %
 %plot byorigin, and connect points from same datasets
 %
@@ -247,17 +250,15 @@ h=overlap_heuristics(overlaps);
 disp(sprintf('dimension limit estimated at %3.0f (limit due to un-duplicated stimuli: %3.0f, limit due to number of overlapping distances: %3.0f)',...
     h.dmax,h.dmax_free,h.dmax_constraints));
 dim_max_knit_use=getinp('maximum dimension to knit (0 to skip)','d',[0 dim_max_knit],max(0,min(h.dmax,dim_max_knit)));    
-if dim_max_knit_use>0%
+if dim_max_knit_use>0
     disp('knitting by-origin pca spaces');
     opts_knit=struct;
     opts_knit.allow_scale=0;
     opts_knit.allow_offset=1;
     opts_knit.if_stats=1;
-    opts_knit.nshuffs=100;
+    opts_knit.nshuffs=nshuffs;
     opts_knit.dim_max_in=dim_max_knit_use;
-    aux_knit=struct;
-    aux_knit.opts_check.if_warn=0;
-    [data_byorigin_pca_knit,aux_knit_out]=rs_knit_coordsets(data_byorigin_pca_aligned,setfield(aux_knit,'opts_knit',opts_knit));
+    [data_byorigin_pca_knit,aux_knit_out]=rs_knit_coordsets(data_byorigin_pca_aligned,setfield(aux_nocheck,'opts_knit',opts_knit));
     %
     %plot in its space
     %
@@ -265,6 +266,37 @@ if dim_max_knit_use>0%
     opts_disp_knit=opts_disp;
     opts_disp_knit.fig_name=cat(2,opts_disp.fig_name,' from ORN-agnoistic knitting');
     aux_disp_knit_out=rs_disp_coordsets(data_byorigin_pca_knit,setfield(struct(),'opts_disp',opts_disp_knit));
+    %
+    axes('Position',[0.01,0.01,0.01,0.01]); %for text
+    text(0,0,get(gcf,'Name'),'Interpreter','none');
+    axis off;
+    axes('Position',[0.01,0.04,0.01,0.01]); %for text
+    text(0,0,scenarios{abs(sc)}.desc);
+    axis off;
+end
+%
+%if knitting is done in enough dimensions as orn alignment, then compare these spaces and plot
+%
+if dim_max_knit_use>=max(coord_groups(:))
+    disp('aligning space from ORN registration with space from knitted pcs byorigin')
+    data_compare=rs_align_coordsets(rs_concat_coordsets(data_combined_pca,data_byorigin_pca_knit),aux_nocheck);
+    opts_knit_compare=struct;
+    opts_knit_compare_allow_scale=0;
+    opts_knit_compare.allow_offset=1;
+    opts_knit_compare.if_stats=1;
+    opts_knit_compare.if_plot=1;
+    opts_knit_compare.nshuffs=nshuffs;
+    opts_knit_compare.dim_max_in=dim_max_knit_use;
+    [data_compare_knit,aux_compare_knit]=rs_knit_coordsets(data_compare,setfield(aux_nocheck,'opts_knit',opts_knit_compare));
+    %
+    opts_disp_compare=opts_disp;
+    opts_disp_compare.set_labels={'merge by ORN','merge by knitting'};
+    opts_disp_compare.set_colors={'k','r'};
+    opts_disp_compare.fig_name=cat(2,data_combined_pca.sets{1}.label,' alignment methods');
+    opts_disp_compare.connect_sets_method='all';
+    %
+    data_compare=aux_compare_knit.components;
+    aux_disp_compare_out=rs_disp_coordsets(data_compare,setfield(struct(),'opts_disp',opts_disp_compare));
     %
     axes('Position',[0.01,0.01,0.01,0.01]); %for text
     text(0,0,get(gcf,'Name'),'Interpreter','none');
